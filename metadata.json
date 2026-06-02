@@ -1,0 +1,6 @@
+{
+  "name": "個人化 Kanban 任務板",
+  "description": "一個精美、免安裝、即開即用的個人化輕量 Kanban 任務看板。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

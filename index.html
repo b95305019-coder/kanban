@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>個人化 Kanban 任務板</title>
+  
+  <!-- Import Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Shippori+Mincho:wght@500;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* CSS Reset */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #f5f3ee;
+      color: #4a4a4a;
+      font-family: 'Noto Sans TC', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 3rem 1.5rem;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Core Layout */
+    .app-container {
+      width: 100%;
+      max-width: 1100px;
+      display: flex;
+      flex-direction: column;
+      gap: 2rem;
+    }
+
+    /* Header Section (Natural Tones Design) */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      border-bottom: 1px solid #edeae3;
+      padding-bottom: 1rem;
+      margin-bottom: 0.5rem;
+    }
+
+    @media (max-width: 768px) {
+      .header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.5rem;
+      }
+    }
+
+    .title {
+      font-family: 'Shippori Mincho', 'Georgia', serif;
+      font-weight: 700;
+      font-size: 2.25rem;
+      color: #333333;
+      margin: 0;
+      letter-spacing: 0.04em;
+    }
+
+    .subtitle {
+      font-size: 0.75rem;
+      color: #4a4a4a;
+      font-weight: bold;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      opacity: 0.4;
+      margin: 0;
+    }
+
+    /* Kanban Board Columns Grid */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .board {
+        grid-template-columns: 1fr;
+        gap: 2rem;
+      }
+    }
+
+    /* Individual Column */
+    .column {
+      background-color: #edeae3;
+      border-radius: 6px;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      min-height: 480px;
+      border: 2px solid transparent;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .column.drag-over {
+      background-color: #e2ded5;
+      border-color: #c4beb1;
+    }
+
+    .column-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #e2dfd8;
+      padding-bottom: 0.5rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .column-title {
+      font-family: 'Noto Sans TC', sans-serif;
+      font-weight: 700;
+      font-size: 1rem;
+      color: #333333;
+    }
+
+    /* Counter Badge */
+    .card-count {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 4px;
+      line-height: 1;
+      display: inline-block;
+      text-align: center;
+      color: #ffffff;
+    }
+
+    /* Counter Badge Specific Colors */
+    .count-todo {
+      background-color: #7e9cb9; /* 霧藍色 */
+    }
+
+    .count-progress {
+      background-color: #d4a017; /* 芥末黃 */
+    }
+
+    .count-done {
+      background-color: #8ba888; /* 鼠尾草綠 */
+    }
+
+    /* Cards Stack */
+    .cards-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      flex-grow: 1;
+    }
+
+    /* Empty Column Announcement */
+    .empty-state {
+      text-align: center;
+      padding: 2rem 1rem;
+      color: #b9b6af;
+      font-size: 13px;
+      border: 1px dashed #e2dfd8;
+      border-radius: 6px;
+      background-color: rgba(255, 255, 255, 0.1);
+    }
+
+    /* Card Styling */
+    .card {
+      background-color: #ffffff;
+      border-radius: 6px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+      cursor: grab;
+      user-select: none;
+      transition: opacity 0.15s ease, border-color 0.15s ease;
+    }
+
+    .card:active {
+      cursor: grabbing;
+    }
+
+    .card.dragging {
+      opacity: 0.4;
+      border: 1px dashed #7e9cb9;
+    }
+
+    .card-content {
+      font-size: 14px;
+      line-height: 1.4;
+      color: #333333;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    /* Card Interaction Bar */
+    .card-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 0.25rem;
+      margin-top: 0.25rem;
+    }
+
+    .move-buttons {
+      display: flex;
+      gap: 0.25rem;
+    }
+
+    /* Action Buttons (Flat, 4px design) */
+    .control-btn {
+      padding: 4px 8px;
+      border: none;
+      background: #f5f3ee;
+      color: #777;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: bold;
+      transition: background-color 0.15s, color 0.15s;
+    }
+
+    .control-btn:hover:not(:disabled) {
+      background-color: #eae6df;
+      color: #333333;
+    }
+
+    .control-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .delete-btn {
+      padding: 4px 8px;
+      border: none;
+      background: #f5f3ee;
+      color: #c0392b;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: bold;
+      transition: background-color 0.15s, color 0.15s;
+    }
+
+    .delete-btn:hover {
+      color: #e74c3c;
+      background-color: #fee2e2;
+    }
+
+    /* Input Frame & Submission button */
+    .add-form {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: auto;
+      border-top: 1px solid #e2dfd8;
+      padding-top: 1rem;
+    }
+
+    .task-input {
+      flex: 1;
+      background-color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 14px;
+      color: #333333;
+      outline: none;
+      transition: ring 0.15s;
+    }
+
+    .task-input:focus {
+      outline: none;
+      box-shadow: 0 0 0 1px #ff8c00; /* ring-1 ring-[#ff8c00] */
+    }
+
+    .task-input::placeholder {
+      color: #b9b6af;
+    }
+
+    .add-btn {
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 16px;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    .add-btn:hover {
+      opacity: 0.9;
+    }
+
+    #column-0 .add-btn {
+      background-color: #7e9cb9;
+    }
+
+    #column-1 .add-btn {
+      background-color: #d4a017;
+    }
+
+    #column-2 .add-btn {
+      background-color: #8ba888;
+    }
+
+    /* AI Advisor Panel Design */
+    .ai-panel {
+      background-color: #ffffff;
+      border: 1px solid #e2dfd8;
+      border-radius: 6px;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .ai-panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .ai-title {
+      font-family: 'Shippori Mincho', 'Georgia', serif;
+      font-weight: 700;
+      font-size: 1.15rem;
+      color: #333333;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .ai-sparkle {
+      color: #d4a017;
+      display: inline-block;
+      animation: pulse-glow 2s infinite ease-in-out;
+    }
+
+    @keyframes pulse-glow {
+      0%, 100% { transform: scale(1); opacity: 0.8; }
+      50% { transform: scale(1.2); opacity: 1; }
+    }
+
+    .ai-btn {
+      background-color: #7e9cb9;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 0.55rem 1.1rem;
+      font-size: 0.85rem;
+      font-weight: bold;
+      cursor: pointer;
+      font-family: 'Noto Sans TC', sans-serif;
+      transition: background-color 0.15s, opacity 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .ai-btn:hover:not(:disabled) {
+      background-color: #6a88a5;
+    }
+
+    .ai-btn:disabled {
+      background-color: #c4beb1;
+      cursor: not-allowed;
+      opacity: 0.7;
+    }
+
+    .ai-btn-group {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .ai-btn-secondary {
+      background-color: #8ba888;
+    }
+
+    .ai-btn-secondary:hover:not(:disabled) {
+      background-color: #728d6f;
+    }
+
+    /* Modal Styling */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(60, 56, 48, 0.45);
+      backdrop-filter: blur(5px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+      padding: 1rem;
+      animation: modal-fade 0.2s ease-out;
+    }
+
+    @keyframes modal-fade {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .modal-card {
+      background-color: #ffffff;
+      border: 1px solid #e5e2da;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 680px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 10px 30px rgba(60, 56, 48, 0.15);
+      animation: modal-slide-in 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes modal-slide-in {
+      from { transform: translateY(15px); }
+      to { transform: translateY(0); }
+    }
+
+    .modal-header {
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid #edeae3;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-title {
+      font-family: 'Shippori Mincho', 'Georgia', serif;
+      font-weight: 700;
+      font-size: 1.25rem;
+      color: #333333;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .modal-close-btn {
+      background: none;
+      border: none;
+      font-size: 1.75rem;
+      color: #8c8475;
+      cursor: pointer;
+      line-height: 1;
+      padding: 0;
+      transition: color 0.15s;
+    }
+
+    .modal-close-btn:hover {
+      color: #c0392b;
+    }
+
+    .modal-body {
+      padding: 1.5rem;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .modal-footer {
+      padding: 1.1rem 1.5rem;
+      border-top: 1px solid #edeae3;
+      background-color: #faf9f6;
+      border-radius: 0 0 12px 12px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .modal-btn {
+      border: none;
+      border-radius: 6px;
+      padding: 0.55rem 1.2rem;
+      font-size: 0.85rem;
+      font-weight: bold;
+      cursor: pointer;
+      font-family: 'Noto Sans TC', sans-serif;
+      transition: background-color 0.15s, transform 0.1s;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .modal-btn:active {
+      transform: scale(0.98);
+    }
+
+    .modal-btn-primary {
+      background-color: #7e9cb9;
+      color: #ffffff;
+    }
+
+    .modal-btn-primary:hover {
+      background-color: #6a88a5;
+    }
+
+    .modal-btn-secondary {
+      background-color: #faf9f6;
+      color: #555555;
+      border: 1px solid #d4cfc1;
+    }
+
+    .modal-btn-secondary:hover {
+      background-color: #f3f1e9;
+      color: #333333;
+    }
+
+    .modal-btn-close {
+      background-color: #eae7df;
+      color: #555555;
+    }
+
+    .modal-btn-close:hover {
+      background-color: #ddd9cf;
+    }
+
+    /* Custom Beautiful Markdown Styles for daily report modal */
+    .markdown-body {
+      color: #333333;
+      font-family: 'Noto Sans TC', sans-serif;
+      font-size: 0.95rem;
+      line-height: 1.7;
+    }
+
+    .report-h3 {
+      font-family: 'Shippori Mincho', 'Georgia', serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #3f556d;
+      margin-top: 1.5rem;
+      margin-bottom: 0.75rem;
+      padding-bottom: 0.4rem;
+      border-bottom: 1px solid #e1e9f0;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .report-h3:first-child {
+      margin-top: 0;
+    }
+
+    .report-h4 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #4a453a;
+      margin-top: 1.15rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .report-blockquote {
+      background-color: #fdfcf7;
+      border-left: 3.5px solid #d4a017;
+      padding: 0.75rem 1.1rem;
+      margin: 1rem 0;
+      border-radius: 0 6px 6px 0;
+      font-style: italic;
+      color: #666050;
+      font-size: 0.92rem;
+    }
+
+    .report-para {
+      margin-bottom: 0.9rem;
+    }
+
+    .report-checkbox-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.6rem;
+      margin-bottom: 0.6rem;
+      font-size: 0.92rem;
+    }
+
+    .report-checkbox-item .chk-text {
+      flex: 1;
+    }
+
+    .report-checkbox-item.done {
+      color: #4f664a;
+    }
+
+    .report-checkbox-item.done strong {
+      color: #3d5039;
+    }
+
+    .report-checkbox-item.todo {
+      color: #555555;
+    }
+
+    .checked-box {
+      background-color: #eaf1e8;
+      color: #527e4e;
+      border: 1px solid #c2dbbc;
+      width: 17px;
+      height: 17px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: bold;
+      border-radius: 3px;
+      flex-shrink: 0;
+      margin-top: 0.2rem;
+    }
+
+    .unchecked-box {
+      border: 1px solid #c4beb1;
+      background-color: #fdfcf9;
+      width: 17px;
+      height: 17px;
+      display: inline-block;
+      border-radius: 3px;
+      flex-shrink: 0;
+      margin-top: 0.2rem;
+    }
+
+    .report-bullet-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.6rem;
+      margin-bottom: 0.5rem;
+      font-size: 0.92rem;
+    }
+
+    .bullet-dot {
+      color: #7e9cb9;
+      font-size: 1.2rem;
+      line-height: 1;
+      user-select: none;
+    }
+
+    .bullet-text {
+      flex: 1;
+    }
+
+    .report-spacer {
+      height: 0.75rem;
+    }
+
+    .ai-advice-box {
+      font-size: 0.9rem;
+      line-height: 1.6;
+      color: #555555;
+      background-color: #fcfbfa;
+      border-left: 3px solid #7e9cb9;
+      padding: 0.75rem 1rem;
+      border-radius: 0 6px 6px 0;
+    }
+
+    .ai-advice-box.loading {
+      border-left-color: #d4a017;
+      color: #8c8475;
+      font-style: italic;
+    }
+
+    .ai-advice-box.error {
+      border-left-color: #c0392b;
+      color: #c0392b;
+      background-color: #fdf3f2;
+    }
+
+    /* API Key Box Styling */
+    .ai-key-container {
+      background-color: #faf9f5;
+      border: 1px dashed #d6d1c4;
+      border-radius: 6px;
+      padding: 0.8rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .ai-key-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: #645e52;
+      font-weight: bold;
+    }
+
+    .ai-key-link {
+      color: #7e9cb9;
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: bold;
+      transition: color 0.15s;
+    }
+
+    .ai-key-link:hover {
+      color: #6a88a5;
+      text-decoration: underline;
+    }
+
+    .ai-key-input-row {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .ai-key-input {
+      flex: 1;
+      background-color: #ffffff;
+      border: 1px solid #d4cfc1;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 13px;
+      color: #333333;
+      outline: none;
+      font-family: inherit;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .ai-key-input:focus {
+      border-color: #7e9cb9;
+      box-shadow: 0 0 0 1px #7e9cb9;
+    }
+
+    .ai-key-btn {
+      background-color: #faf9f6;
+      color: #555555;
+      border: 1px solid #d4cfc1;
+      border-radius: 6px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .ai-key-btn:hover {
+      background-color: #f3f1e9;
+      color: #333333;
+      border-color: #c4beb1;
+    }
+
+    /* Card Priority Badges */
+    .priority-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: bold;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-bottom: 0.4rem;
+      align-self: flex-start;
+    }
+
+    .badge-a {
+      background-color: #fee2e2;
+      color: #c0392b;
+    }
+
+    .badge-b {
+      background-color: #fdf6e2;
+      color: #d4a017;
+    }
+
+    .badge-c {
+      background-color: #eef4f8;
+      color: #7e9cb9;
+    }
+
+    .badge-d {
+      background-color: #f3f2ee;
+      color: #8c8475;
+    }
+
+    .ai-reason {
+      font-size: 11px;
+      color: #8a8376;
+      margin-top: 0.4rem;
+      padding-top: 0.4rem;
+      border-top: 1px dashed #edeae3;
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    /* Spinner keyframes */
+    .animate-spin {
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    
+    <!-- Title Page Header -->
+    <header class="header">
+      <h1 class="title">個人化 Kanban 任務板</h1>
+      <p class="subtitle">專屬於您的免安裝、即開即用輕量級任務管理工具</p>
+    </header>
+
+    <!-- AI Advisor Container -->
+    <section class="ai-panel">
+      <div class="ai-panel-header">
+        <h2 class="ai-title"><span class="ai-sparkle">✨</span> AI 生產力顧問</h2>
+        <div class="ai-btn-group">
+          <button id="ai-analyze-btn" class="ai-btn" onclick="analyzePriorities()">
+            ✨ AI 優先級分析
+          </button>
+          <button id="ai-report-btn" class="ai-btn ai-btn-secondary" onclick="generateDailyReport()">
+            📋 一鍵日報生成
+          </button>
+        </div>
+      </div>
+
+      <!-- Gemini API Key Dynamic Input Panel -->
+      <div class="ai-key-container">
+        <div class="ai-key-label-row">
+          <span>🔑 自訂 Gemini API Key (可選：優先使用此金鑰)<span id="key-status-badge" style="font-size: 11px; margin-left: 0.5rem; font-weight: normal;"></span></span>
+          <a href="https://aistudio.google.com/app/apikey" target="_blank" class="ai-key-link" rel="noopener noreferrer">點此獲取免費 API Key ↗</a>
+        </div>
+        <div class="ai-key-input-row">
+          <input type="password" id="custom-api-key" class="ai-key-input" placeholder="貼上您的 Gemini API 金鑰 (例如：AIzaSy...)" autocomplete="new-password" oninput="saveCustomApiKey()">
+          <button id="toggle-key-visibility" class="ai-key-btn" onclick="toggleKeyVisibility()">顯示</button>
+          <button id="clear-key-btn" class="ai-key-btn" onclick="clearCustomApiKey()">清除</button>
+        </div>
+      </div>
+
+      <div id="ai-advice-box" class="ai-advice-box">
+        點擊上方按鈕，讓 Gemini AI 自動依「艾森豪決策矩陣」分析各任務的輕重緩急，並為您打造今日的高效策略建議。
+      </div>
+    </section>
+
+    <!-- Main Kanban Table grid -->
+    <main class="board">
+      
+      <!-- Todo Column (0) -->
+      <section class="column" id="column-0">
+        <div class="column-header">
+          <h2 class="column-title">待辦</h2>
+          <span class="card-count count-todo" id="counter-0">0</span>
+        </div>
+        <div class="cards-list" id="cards-0"></div>
+        <form class="add-form" onsubmit="handleAddTask(event, 0)">
+          <input type="text" class="task-input" id="task-input-0" placeholder="輸入新任務..." required autocomplete="off">
+          <button type="submit" class="add-btn">新增</button>
+        </form>
+      </section>
+
+      <!-- Progress Column (1) -->
+      <section class="column" id="column-1">
+        <div class="column-header">
+          <h2 class="column-title">進行中</h2>
+          <span class="card-count count-progress" id="counter-1">0</span>
+        </div>
+        <div class="cards-list" id="cards-1"></div>
+        <form class="add-form" onsubmit="handleAddTask(event, 1)">
+          <input type="text" class="task-input" id="task-input-1" placeholder="輸入新任務..." required autocomplete="off">
+          <button type="submit" class="add-btn">新增</button>
+        </form>
+      </section>
+
+      <!-- Done Column (2) -->
+      <section class="column" id="column-2">
+        <div class="column-header">
+          <h2 class="column-title">完成</h2>
+          <span class="card-count count-done" id="counter-2">0</span>
+        </div>
+        <div class="cards-list" id="cards-2"></div>
+        <form class="add-form" onsubmit="handleAddTask(event, 2)">
+          <input type="text" class="task-input" id="task-input-2" placeholder="輸入新任務..." required autocomplete="off">
+          <button type="submit" class="add-btn">新增</button>
+        </form>
+      </section>
+
+    </main>
+
+  </div>
+
+  <!-- AI Daily Report Modal Overlay -->
+  <div id="ai-report-modal" class="modal-overlay" style="display: none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">✨ Gemini AI 智能工作日報</h3>
+        <button class="modal-close-btn" onclick="closeReportModal()">&times;</button>
+      </div>
+      <div id="modal-report-content" class="modal-body markdown-body">
+        <!-- AI report output markdown will render nicely here -->
+      </div>
+      <div class="modal-footer">
+        <button class="modal-btn modal-btn-secondary" onclick="copyReportToClipboard()">
+          📋 複製日報
+        </button>
+        <button class="modal-btn modal-btn-primary" onclick="downloadReportAsFile()">
+          💾 下載日報 (.md)
+        </button>
+        <button class="modal-btn modal-btn-close" onclick="closeReportModal()">
+          關閉
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Initial sample tasks if user key is not created
+    const defaultTasks = [
+      { id: 't1', text: '整理辦公桌與歸檔上季度的會議記錄。', column: 0 },
+      { id: 't2', text: '規劃下一個項目的使用者流程草圖。', column: 0 },
+      { id: 't3', text: '撰寫產品功能規格說明書 (PRD)。', column: 1 },
+      { id: 't4', text: '完成 Kanban 任務看板功能開發與相容性測試。', column: 2 }
+    ];
+
+    // Read initial tasks from localStorage or load the beautifully crafted defaults
+    let tasks = [];
+    try {
+      const stored = localStorage.getItem('kanban_tasks');
+      if (stored) {
+        tasks = JSON.parse(stored);
+      } else {
+        tasks = [...defaultTasks];
+        localStorage.setItem('kanban_tasks', JSON.stringify(tasks));
+      }
+    } catch (e) {
+      tasks = [...defaultTasks];
+    }
+
+    // Read initial priorities and advice
+    let priorities = {};
+    try {
+      const storedPriorities = localStorage.getItem('kanban_priorities');
+      if (storedPriorities) {
+        priorities = JSON.parse(storedPriorities);
+      }
+    } catch (e) {
+      priorities = {};
+    }
+
+    let advice = localStorage.getItem('kanban_advice') || '';
+
+    // Custom API Key configuration from dynamic input
+    let customApiKey = localStorage.getItem('custom_gemini_api_key') || '';
+
+    window.saveCustomApiKey = function() {
+      const inputEl = document.getElementById('custom-api-key');
+      if (inputEl) {
+        customApiKey = inputEl.value.trim();
+        try {
+          localStorage.setItem('custom_gemini_api_key', customApiKey);
+        } catch (e) {}
+        updateKeyStatusUI();
+      }
+    };
+
+    window.clearCustomApiKey = function() {
+      const inputEl = document.getElementById('custom-api-key');
+      if (inputEl) {
+        inputEl.value = '';
+        customApiKey = '';
+        try {
+          localStorage.removeItem('custom_gemini_api_key');
+        } catch (e) {}
+        updateKeyStatusUI();
+        alert("已清除自訂金鑰，系統將嘗試使用預設的伺服器金鑰。");
+      }
+    };
+
+    window.toggleKeyVisibility = function() {
+      const inputEl = document.getElementById('custom-api-key');
+      const toggleBtn = document.getElementById('toggle-key-visibility');
+      if (inputEl && toggleBtn) {
+        if (inputEl.type === 'password') {
+          inputEl.type = 'text';
+          toggleBtn.innerText = '隱藏';
+        } else {
+          inputEl.type = 'password';
+          toggleBtn.innerText = '顯示';
+        }
+      }
+    };
+
+    function updateKeyStatusUI() {
+      const badge = document.getElementById('key-status-badge');
+      if (badge) {
+        if (customApiKey) {
+          badge.innerHTML = '🟢 已套用自訂金鑰';
+          badge.style.color = '#527e4e';
+        } else {
+          badge.innerHTML = '⚪️ 使用系統預設金鑰';
+          badge.style.color = '#8c8475';
+        }
+      }
+    }
+
+    // Escape task input to maintain total type safety
+    function escapeHTML(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Live sync data to cache
+    function saveTasks() {
+      try {
+        localStorage.setItem('kanban_tasks', JSON.stringify(tasks));
+      } catch (e) {
+        console.error('Failed to save tasks to local storage:', e);
+      }
+    }
+
+    // Master render loop
+    function render() {
+      // Empty the boards lists
+      const columns = [
+        document.getElementById('cards-0'),
+        document.getElementById('cards-1'),
+        document.getElementById('cards-2')
+      ];
+
+      const counts = [0, 0, 0];
+
+      // Refresh buffers
+      columns.forEach(col => {
+        if (col) col.innerHTML = '';
+      });
+
+      // Filter and append
+      tasks.forEach(task => {
+        const colIndex = task.column;
+        if (colIndex >= 0 && colIndex <= 2) {
+          counts[colIndex]++;
+          const listContainer = columns[colIndex];
+          if (listContainer) {
+            const cardEl = document.createElement('div');
+            cardEl.className = 'card';
+            cardEl.draggable = true;
+
+            // Setup drag events
+            cardEl.addEventListener('dragstart', (e) => {
+              e.dataTransfer.setData('text/plain', task.id);
+              e.dataTransfer.effectAllowed = 'move';
+              cardEl.classList.add('dragging');
+            });
+
+            cardEl.addEventListener('dragend', () => {
+              cardEl.classList.remove('dragging');
+              document.querySelectorAll('.column').forEach(col => {
+                col.classList.remove('drag-over');
+              });
+            });
+
+            // Get priority evaluation
+            const taskPriority = priorities[task.id];
+            let priorityBadgeHTML = '';
+            let reasonHTML = '';
+
+            if (taskPriority) {
+              const p = taskPriority.priority || '';
+              let badgeClass = 'badge-d';
+              if (p.startsWith('A')) badgeClass = 'badge-a';
+              else if (p.startsWith('B')) badgeClass = 'badge-b';
+              else if (p.startsWith('C')) badgeClass = 'badge-c';
+
+              priorityBadgeHTML = `<span class="priority-badge ${badgeClass}">${escapeHTML(p)}</span>`;
+              reasonHTML = `<div class="ai-reason">✨ ${escapeHTML(taskPriority.reason)}</div>`;
+            }
+
+            cardEl.innerHTML = `
+              ${priorityBadgeHTML}
+              <div class="card-content">${escapeHTML(task.text)}</div>
+              ${reasonHTML}
+              <div class="card-controls">
+                <div class="move-buttons">
+                  <button class="control-btn" ${colIndex === 0 ? 'disabled' : ''} onclick="moveTask('${task.id}', -1)" title="向左移">← 向左移</button>
+                  <button class="control-btn" ${colIndex === 2 ? 'disabled' : ''} onclick="moveTask('${task.id}', 1)" title="向右移">向右移 →</button>
+                </div>
+                <button class="delete-btn" onclick="deleteTask('${task.id}')" title="刪除任務">刪除</button>
+              </div>
+            `;
+            listContainer.appendChild(cardEl);
+          }
+        }
+      });
+
+      // Add empty state reminders if list size is 0
+      for (let i = 0; i <= 2; i++) {
+        const listContainer = columns[i];
+        if (listContainer && counts[i] === 0) {
+          const emptyEl = document.createElement('div');
+          emptyEl.className = 'empty-state';
+          emptyEl.innerText = '尚無任務';
+          listContainer.appendChild(emptyEl);
+        }
+
+        // Live update header badges
+        const badge = document.getElementById(`counter-${i}`);
+        if (badge) {
+          badge.innerText = counts[i];
+        }
+      }
+    }
+
+    // Move task function
+    window.moveTask = function(id, delta) {
+      const taskIndex = tasks.findIndex(t => t.id === id);
+      if (taskIndex > -1) {
+        const currentCol = tasks[taskIndex].column;
+        const targetCol = currentCol + delta;
+        if (targetCol >= 0 && targetCol <= 2) {
+          tasks[taskIndex].column = targetCol;
+          saveTasks();
+          render();
+        }
+      }
+    };
+
+    // Delete task function
+    window.deleteTask = function(id) {
+      tasks = tasks.filter(t => t.id !== id);
+      // Clean corresponding priority cache
+      if (priorities[id]) {
+        delete priorities[id];
+        try {
+          localStorage.setItem('kanban_priorities', JSON.stringify(priorities));
+        } catch (e) {}
+      }
+      saveTasks();
+      render();
+    };
+
+    // Form submission handler
+    window.handleAddTask = function(event, colIndex) {
+      event.preventDefault();
+      const inputEl = document.getElementById(`task-input-${colIndex}`);
+      if (!inputEl) return;
+
+      const text = inputEl.value.trim();
+      if (!text) return;
+
+      const newTask = {
+        id: 'task_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
+        text: text,
+        column: colIndex
+      };
+
+      tasks.push(newTask);
+      saveTasks();
+      render();
+
+      // Clean field and refocus
+      inputEl.value = '';
+      inputEl.focus();
+    };
+
+    // AI prioritization function
+    window.analyzePriorities = async function() {
+      if (tasks.length === 0) {
+        alert("請先在下方看板新增一些任務卡片，再來進行 AI 分析喔！");
+        return;
+      }
+
+      const btn = document.getElementById('ai-analyze-btn');
+      const box = document.getElementById('ai-advice-box');
+
+      btn.disabled = true;
+      btn.innerHTML = `
+        <svg class="animate-spin" style="width:14px;height:14px;display:inline-block;vertical-align:middle;margin-right:4px;" viewBox="0 0 24 24" fill="none">
+          <circle style="opacity:0.25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path style="opacity:0.75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg> 正在智能分析中...
+      `;
+      box.className = 'ai-advice-box loading';
+
+      const loadingPhrases = [
+        "✨ 正在將所有任務卡片填入艾森豪矩陣...",
+        "✨ 評估各項大綱與任務的緊急程度與長遠效益...",
+        "✨ 尋求最高效、敏捷的時間管理與專注策略...",
+        "✨ 整合清單優先順序，為您打造客製化每日指南中..."
+      ];
+
+      let phraseIndex = 0;
+      box.innerText = loadingPhrases[phraseIndex];
+      const timer = setInterval(() => {
+        phraseIndex = (phraseIndex + 1) % loadingPhrases.length;
+        box.innerText = loadingPhrases[phraseIndex];
+      }, 2000);
+
+      try {
+        const response = await fetch('/api/prioritize', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ 
+            tasks: tasks,
+            apiKey: customApiKey
+          })
+        });
+
+        clearInterval(timer);
+
+        if (!response.ok) {
+          const errData = await response.json();
+          throw new Error(errData.error || "調用分析時伺服器發生異常。");
+        }
+
+        const data = await response.json();
+
+        // Update advisor state
+        advice = data.advice || '';
+        localStorage.setItem('kanban_advice', advice);
+
+        // Map priorities
+        priorities = {};
+        if (data.tasks && Array.isArray(data.tasks)) {
+          data.tasks.forEach(item => {
+            priorities[item.id] = {
+              priority: item.priority,
+              reason: item.reason
+            };
+          });
+        }
+        localStorage.setItem('kanban_priorities', JSON.stringify(priorities));
+
+        btn.disabled = false;
+        btn.innerHTML = `✨ 重新 AI 優先級分析`;
+        box.className = 'ai-advice-box';
+        box.innerText = advice;
+
+        render();
+      } catch (error) {
+        clearInterval(timer);
+        btn.disabled = false;
+        btn.innerHTML = `✨ AI 優先級分析`;
+        box.className = 'ai-advice-box error';
+        box.innerText = `💡 發生錯誤：${error.message}`;
+      }
+    };
+
+    // Global placeholder for raw markdown report content
+    let rawDailyReportMD = '';
+
+    window.closeReportModal = function() {
+      document.getElementById('ai-report-modal').style.display = 'none';
+    };
+
+    window.copyReportToClipboard = function() {
+      if (!rawDailyReportMD) {
+        alert("目前尚無可複製的日報內容！");
+        return;
+      }
+      navigator.clipboard.writeText(rawDailyReportMD)
+        .then(() => alert("📋 工作日報 Markdown 已複製到您的剪貼簿！"))
+        .catch(err => {
+          console.error("複製失敗:", err);
+          alert("複製失敗，請手動選取日報內容複製。");
+        });
+    };
+
+    window.downloadReportAsFile = function() {
+      if (!rawDailyReportMD) {
+        alert("目前尚無可下載的日報內容！");
+        return;
+      }
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const filename = `Kanban_Daily_Report_${dateStr}.md`;
+      const blob = new Blob([rawDailyReportMD], { type: 'text/markdown;charset=utf-8;' });
+      
+      const link = document.createElement("a");
+      if (link.download !== undefined) {
+        const url = URL.createObjectURL(blob);
+        link.setAttribute("href", url);
+        link.setAttribute("download", filename);
+        link.style.visibility = 'hidden';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      }
+    };
+
+    window.generateDailyReport = async function() {
+      if (tasks.length === 0) {
+        alert("請先在下方看板新增一些任務卡片，再來生成工作日報喔！");
+        return;
+      }
+
+      const reportBtn = document.getElementById('ai-report-btn');
+      const analyzeBtn = document.getElementById('ai-analyze-btn');
+      const adviceBox = document.getElementById('ai-advice-box');
+
+      // Keep user updated with transition states
+      reportBtn.disabled = true;
+      analyzeBtn.disabled = true;
+      const originalReportText = reportBtn.innerHTML;
+      
+      reportBtn.innerHTML = `
+        <svg class="animate-spin" style="width:14px;height:14px;display:inline-block;vertical-align:middle;margin-right:4px;" viewBox="0 0 24 24" fill="none">
+          <circle style="opacity:0.25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path style="opacity:0.75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg> 正在生成日報...
+      `;
+
+      adviceBox.className = 'ai-advice-box loading';
+      adviceBox.innerText = "✨ 正在統整您的看板工作進度與任務優先評級，為您精心撰寫工作日報中...";
+
+      try {
+        const response = await fetch('/api/generate-report', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            tasks: tasks,
+            priorities: priorities,
+            apiKey: customApiKey
+          })
+        });
+
+        if (!response.ok) {
+          const errData = await response.json();
+          throw new Error(errData.error || "調用日報生成時伺服器發生異常。");
+        }
+
+        const data = await response.json();
+        rawDailyReportMD = data.reportText || '';
+
+        // Render Markdown elegantly
+        const parsedHTML = parseMarkdown(rawDailyReportMD);
+        document.getElementById('modal-report-content').innerHTML = parsedHTML;
+
+        // Display Modal
+        document.getElementById('ai-report-modal').style.display = 'flex';
+
+        // Reset state
+        adviceBox.className = 'ai-advice-box';
+        if (advice) {
+          adviceBox.innerText = advice;
+        } else {
+          adviceBox.innerText = "點擊上方按鈕，讓 Gemini AI 自動依「艾森豪決策矩陣」分析各任務的輕重緩急，並為您打造今日的高效策略建議。";
+        }
+      } catch (error) {
+        alert("💡 發生錯誤：" + error.message);
+        adviceBox.className = 'ai-advice-box error';
+        adviceBox.innerText = `💡 生成日報時發生錯誤：${error.message}`;
+      } finally {
+        reportBtn.disabled = false;
+        analyzeBtn.disabled = false;
+        reportBtn.innerHTML = originalReportText;
+      }
+    };
+
+    function parseMarkdown(md) {
+      if (!md) return '';
+      // Escape markup basics to prevent safety issues
+      let safeStr = md
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      
+      const lines = safeStr.split('\n');
+      const processedLines = lines.map(line => {
+        const trimmed = line.trim();
+        
+        // H3 Header Title
+        if (trimmed.startsWith('### ')) {
+          return `<h4 class="report-h3">✨ ${trimmed.slice(4)}</h4>`;
+        }
+        // H4 Header Title
+        if (trimmed.startsWith('#### ')) {
+          return `<h5 class="report-h4">📌 ${trimmed.slice(5)}</h5>`;
+        }
+        // Quotes/Aide hints
+        if (trimmed.startsWith('> ')) {
+          return `<blockquote class="report-blockquote">${trimmed.slice(2)}</blockquote>`;
+        }
+        // Task List - Handled checkboxed items
+        if (trimmed.startsWith('- [x]') || trimmed.startsWith('* [x]')) {
+          const content = trimmed.substring(5).trim();
+          return `<div class="report-checkbox-item done"><span class="checked-box">✓</span> <span class="chk-text">${content}</span></div>`;
+        }
+        if (trimmed.startsWith('- [ ]') || trimmed.startsWith('* [ ]')) {
+          const content = trimmed.substring(5).trim();
+          return `<div class="report-checkbox-item todo"><span class="unchecked-box"></span> <span class="chk-text">${content}</span></div>`;
+        }
+        // General Bullets
+        if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+          const content = trimmed.substring(2).trim();
+          return `<div class="report-bullet-item"><span class="bullet-dot">•</span> <span class="bullet-text">${content}</span></div>`;
+        }
+        // Numbered lists
+        if (/^\d+\.\s+/.test(trimmed)) {
+          const match = trimmed.match(/^(\d+\.)\s+(.*)/);
+          if (match) {
+            return `<div class="report-bullet-item"><span class="bullet-dot">${match[1]}</span> <span class="bullet-text">${match[2]}</span></div>`;
+          }
+        }
+        // Blank spacers
+        if (trimmed === '') {
+          return '<div class="report-spacer"></div>';
+        }
+
+        // Just body texts
+        return `<p class="report-para">${trimmed}</p>`;
+      });
+
+      // Join and process inline bolds / italics
+      let resultHTML = processedLines.join('\n');
+      resultHTML = resultHTML
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.*?)\*/g, '<em>$1</em>');
+
+      return resultHTML;
+    }
+
+    // First load execution loop
+    window.addEventListener('DOMContentLoaded', () => {
+      render();
+
+      const box = document.getElementById('ai-advice-box');
+      if (advice) {
+        box.innerText = advice;
+      }
+
+      // Initialize API key input field and dynamic status badge
+      const keyInput = document.getElementById('custom-api-key');
+      if (keyInput) {
+        keyInput.value = customApiKey;
+      }
+      updateKeyStatusUI();
+
+      // Configure drag and drop listeners on columns
+      const columns = document.querySelectorAll('.column');
+      columns.forEach((column, index) => {
+        let enterCounter = 0;
+
+        column.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+        });
+
+        column.addEventListener('dragenter', (e) => {
+          e.preventDefault();
+          enterCounter++;
+          column.classList.add('drag-over');
+        });
+
+        column.addEventListener('dragleave', () => {
+          enterCounter--;
+          if (enterCounter === 0) {
+            column.classList.remove('drag-over');
+          }
+        });
+
+        column.addEventListener('drop', (e) => {
+          e.preventDefault();
+          enterCounter = 0;
+          column.classList.remove('drag-over');
+
+          const taskId = e.dataTransfer.getData('text/plain');
+          if (taskId) {
+            const taskIndex = tasks.findIndex(t => t.id === taskId);
+            if (taskIndex > -1) {
+              const prevColumn = tasks[taskIndex].column;
+              if (prevColumn !== index) {
+                tasks[taskIndex].column = index;
+                saveTasks();
+                render();
+              }
+            }
+          }
+        });
+      });
+    });
+  </script>
+</body>
+</html>
